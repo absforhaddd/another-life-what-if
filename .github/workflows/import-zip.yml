@@ -1,0 +1,37 @@
+name: Auto Import and Unzip another-life-what-if
+on:
+  push:
+    paths:
+      - ".github/workflows/import-zip.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import-unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download ZIP from Google Drive and extract
+        run: |
+          set -e
+          curl -fSL -L "https://drive.usercontent.google.com/download?id=1ugGeEvPrWoQe3fRM6yzO56tEYrg2sKTO&export=download&confirm=t" -o temp_archive.zip
+          unzip -o temp_archive.zip -x "__MACOSX/*" ".github/workflows/*"
+          rm -f temp_archive.zip
+
+          # Safety check: GitHub blocks any single file >= 100 MB
+          find . -path ./.git -prune -o -type f -size +95M -print > large_files_skipped.txt
+          if [ -s large_files_skipped.txt ]; then
+            echo "Skipped files over 95 MB (GitHub 100 MB limit):"
+            cat large_files_skipped.txt
+            while IFS= read -r f; do rm -f "$f"; done < large_files_skipped.txt
+          else
+            rm -f large_files_skipped.txt
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Extract another-life-what-if workflow"
+          git push
